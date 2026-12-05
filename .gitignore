@@ -1,0 +1,23 @@
+# Imagens geradas
+*.iso
+*.iso.*
+*.img
+*.img.*
+
+# Artefatos do live-build
+.chroot/
+.binary/
+.build/
+cache/
+*.log
+
+# Arquivos temporários
+*.tmp
+*.swp
+*~
+
+# Segredos e configurações locais
+.env
+.env.*
+*.key
+*.pem
