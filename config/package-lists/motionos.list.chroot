@@ -1,0 +1,42 @@
+# Motion OS — pacote base do primeiro protótipo Live
+# Debian 13 Trixie / amd64
+# Lista conservadora; será ajustada após testes de boot e consumo.
+
+# Infraestrutura Live
+live-boot
+live-config
+live-config-systemd
+
+# Ambiente gráfico
+xorg
+xfce4
+lightdm
+lightdm-gtk-greeter
+network-manager
+network-manager-gnome
+
+# Utilitários básicos
+sudo
+dbus-x11
+policykit-1
+udisks2
+gvfs
+gvfs-backends
+thunar-archive-plugin
+file-roller
+
+# Rede e navegação
+firefox-esr
+curl
+wget
+ca-certificates
+
+# Ferramentas de diagnóstico
+htop
+pciutils
+usbutils
+lshw
+
+# Fontes e aparência inicial
+fonts-dejavu
+papirus-icon-theme
