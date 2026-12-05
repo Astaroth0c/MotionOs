@@ -1,0 +1,7 @@
+#!/bin/sh
+# Motion OS - construcao da imagem
+# Executado por "lb build" na raiz do repositorio.
+
+set -e
+
+lb build noauto "${@}"

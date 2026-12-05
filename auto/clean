@@ -1,0 +1,8 @@
+#!/bin/sh
+# Motion OS - limpeza dos artefatos de build
+# Executado por "lb clean" na raiz do repositorio.
+
+set -e
+
+lb clean noauto "${@}"
+rm -f build.log

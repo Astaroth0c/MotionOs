@@ -27,6 +27,9 @@ Transformar uma instalação Debian em um sistema operacional coeso e instaláve
 
 - `docs/ARCHITECTURE.md` — decisões técnicas e arquitetura inicial.
 - `docs/ROADMAP.md` — etapas e critérios de conclusão.
+- `docs/BUILD.md` — procedimento de build da imagem Live.
+- `auto/` — configuração do live-build (`config`, `build`, `clean`).
+- `scripts/build-live.sh` — automação do build.
 - `config/package-lists/motionos.list.chroot` — seleção inicial de pacotes.
 - `.gitignore` — exclusão de ISOs, artefatos de build e arquivos locais.
 

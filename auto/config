@@ -1,0 +1,19 @@
+#!/bin/sh
+# Motion OS - configuracao do live-build
+# Debian 13 Trixie / amd64 / XFCE
+# Executado por "lb config" na raiz do repositorio.
+
+set -e
+
+lb config noauto \
+    --mode debian \
+    --distribution trixie \
+    --architectures amd64 \
+    --archive-areas "main contrib" \
+    --binary-images iso-hybrid \
+    --bootappend-live "boot=live components" \
+    --packages-lists motionos \
+    --iso-volume "MotionOS" \
+    --iso-application "Motion OS Live" \
+    --iso-publisher "Motion OS Project; https://github.com/Astaroth0c/MotionOs" \
+    "${@}"
