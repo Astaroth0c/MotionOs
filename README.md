@@ -23,13 +23,18 @@ Transformar uma instalação Debian em um sistema operacional coeso e instaláve
 4. Montar a imagem com ferramentas Debian apropriadas (avaliar `live-build` e o fluxo de instalação escolhido).
 5. Testar a ISO em máquina virtual e em hardware real antes de qualquer uso como sistema principal.
 
-## Estrutura planejada
+## Estrutura atual
 
-A estrutura será definida incrementalmente, separando configurações do sistema, identidade visual, scripts, pacotes e documentação. Não incluir credenciais, tokens ou dados pessoais no repositório.
+- `docs/ARCHITECTURE.md` — decisões técnicas e arquitetura inicial.
+- `docs/ROADMAP.md` — etapas e critérios de conclusão.
+- `config/package-lists/motionos.list.chroot` — seleção inicial de pacotes.
+- `.gitignore` — exclusão de ISOs, artefatos de build e arquivos locais.
+
+A estrutura será ampliada conforme cada etapa for implementada. Não incluir credenciais, tokens ou dados pessoais no repositório.
 
 ## Status
 
-**Fase 0 — Fundação do projeto.** A arquitetura e o processo de geração da ISO ainda serão validados antes de congelar decisões técnicas.
+**Fase 0 — Fundação em andamento.** Base, arquitetura inicial, roteiro e seleção inicial de pacotes estão versionados. A configuração executável do live-build, a ISO e o instalador ainda não foram construídos nem testados.
 
 ## Aviso
 
