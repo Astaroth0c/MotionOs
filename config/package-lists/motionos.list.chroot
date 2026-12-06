@@ -18,7 +18,7 @@ network-manager-gnome
 # Utilitários básicos
 sudo
 dbus-x11
-policykit-1
+polkitd
 udisks2
 gvfs
 gvfs-backends
