@@ -12,7 +12,6 @@ lb config noauto \
     --archive-areas "main contrib non-free non-free-firmware" \
     --binary-images iso-hybrid \
     --bootappend-live "boot=live components" \
-    --packages-lists motionos \
     --iso-volume "MotionOS" \
     --iso-application "Motion OS Live" \
     --iso-publisher "Motion OS Project; https://github.com/Astaroth0c/MotionOs" \
