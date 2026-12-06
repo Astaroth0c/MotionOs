@@ -36,15 +36,27 @@ O script executa, em ordem:
 2. **`lb config`** — aplica `auto/config` (Trixie, amd64, `iso-hybrid`,
    archive areas `main contrib non-free non-free-firmware`, lista `motionos`).
 3. **`lb build`** (como root/sudo) — com `scripts/build-helpers/xorriso`
-   antecedendo o `xorriso` real no `PATH`. Esse wrapper intercepta a geração
-   da ISO e injeta `BOOTIA32.EFI` na imagem EFI FAT que o live-build embute
-   como partição EFI — e não apenas no diretório ISO9660 —, pois em USB
-   gravada em modo raw/DD o firmware UEFI IA32 lê a partição EFI. Toda ação
-   do wrapper é registrada com o prefixo `[motionos-ia32]`.
-4. **Verificação** — `scripts/verify-iso.sh` extrai a partição EFI da ISO
+   antecedendo o `xorriso` real no `PATH` (mecanismo 1). O wrapper injeta
+   `BOOTIA32.EFI` na imagem EFI FAT que o live-build embute como partição EFI —
+   e não apenas no diretório ISO9660 —, pois em USB gravada em modo raw/DD o
+   firmware UEFI IA32 lê a partição EFI. Toda ação é registrada com o prefixo
+   `[motionos-ia32]`.
+4. **Fallback pós-build de injeção IA32 (mecanismo 2, obrigatório no live-build
+   1:20250505)** — versões recentes do live-build executam o `xorriso` dentro
+   do chroot, fora do alcance do wrapper do host. O script então varre a
+   árvore `binary/` em busca de imagens FAT (`*.img`) sem `BOOTIA32.EFI`;
+   se encontrar, injeta o carregador (funções de
+   `scripts/build-helpers/ia32-inject.sh`, recriando a FAT com folga extra se
+   não houver espaço), copia o carregador também para `binary/EFI/BOOT/`,
+   invalida o estágio `binary_iso` e reexecuta `lb binary_iso` para regenerar
+   a ISO com a partição EFI corrigida.
+5. **Verificação** — `scripts/verify-iso.sh` extrai a partição EFI da ISO
    final e exige `BOOTX64.EFI` e `BOOTIA32.EFI` dentro dela, além de
-   `/live/vmlinuz` e `/boot/grub/grub.cfg` no ISO9660.
-5. **SHA256SUMS** — gerado para a ISO final.
+   `/live/vmlinuz` e `/boot/grub/grub.cfg` no ISO9660. Checagens são
+   case-insensitive (o conteúdo FAT pode ter nomes em minúsculas) e, em caso
+   de falha, o script imprime diagnóstico completo (tabela de partições e
+   árvore da FAT) para depuração no CI.
+6. **SHA256SUMS** — gerado para a ISO final.
 
 Comandos manuais equivalentes:
 
@@ -57,11 +69,12 @@ sha256sum <arquivo.iso> > SHA256SUMS
 
 ## CI
 
-`.github/workflows/build-live-iso.yml` (disparo manual `workflow_dispatch` e
-push em `main`): roda o build em container `debian:trixie` privilegiado no
-GitHub Actions, verifica a ISO e publica artefato de teste
-(`motionos-live-test`) com ISO, `SHA256SUMS` e `build.log`, retenção de 14
-dias. Artefato de teste — não é release estável.
+`.github/workflows/build-live-iso.yml` (disparo manual `workflow_dispatch`,
+push em `main` e `pull_request` com arquivos de build alterados): roda o
+build em container `debian:trixie` privilegiado no GitHub Actions, verifica
+a ISO e publica artefato de teste (`motionos-live-test`) com ISO,
+`SHA256SUMS` e `build.log`, retenção de 14 dias. Artefato de teste — não é
+release estável.
 
 ## Firmware incluído no pacote inicial
 
@@ -85,10 +98,16 @@ habilitadas em `auto/config`.
 ## Status de validação
 
 - [x] Scripts com sintaxe validada (`sh -n`) e caminhos de erro testados.
-- [x] Lógica do wrapper de injeção IA32 e do `verify-iso.sh` exercitada com
-      ferramentas simuladas (mtools/xorriso/sfdisk stubs) no ambiente de
-      desenvolvimento.
-- [ ] `lb config` + `lb build` completos em host Debian 13 limpo — **pendente** (executar via CI ou máquina Debian).
+- [x] Lógica do wrapper de injeção IA32, do fallback pós-build (`ia32-inject.sh`:
+      injeção simples, recriação de FAT com folga, preservação de label) e do
+      `verify-iso.sh` (checagens case-insensitive, diagnósticos de falha)
+      exercitada com ferramentas simuladas (mtools/xorriso/sfdisk/lb stubs) no
+      ambiente de desenvolvimento, incluindo pipeline completo simulado.
+- [x] `lb build` completo em CI (Debian 13, container privilegiado) — ISO
+      híbrida gerada (run 47649957487); verificação da partição EFI falhou e
+      motiva o mecanismo 2 acima.
+- [ ] CI com injeção IA32 verificada dentro da partição EFI — **pendente**
+      (aguardando run com o mecanismo 2).
 - [ ] Boot UEFI x64 em VM — **pendente**.
 - [ ] Boot UEFI IA32 no hardware-alvo — **pendente** (protocolo em `docs/TEST_POSITIVO_X5_Z8350.md`).
 

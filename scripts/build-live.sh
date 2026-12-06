@@ -13,9 +13,13 @@
 #   1. Compila BOOTIA32.EFI com grub-mkstandalone (grub-efi-ia32-bin),
 #      apontando para o grub.cfg da propria ISO.
 #   2. Roda lb config + lb build com scripts/build-helpers/xorriso no PATH,
-#      que injeta BOOTIA32.EFI na imagem EFI FAT antes de a ISO ser gerada.
-#   3. Executa scripts/verify-iso.sh contra a ISO final.
-#   4. Gera SHA256SUMS.
+#      que injeta BOOTIA32.EFI na imagem EFI FAT quando o xorriso roda no
+#      host (live-build antigo).
+#   3. Fallback obrigatorio para live-build >= 20250505 (xorriso roda dentro
+#      do chroot, fora do alcance do wrapper): injeta BOOTIA32.EFI na imagem
+#      EFI FAT da arvore binary/ e recria a ISO com lb binary_iso.
+#   4. Executa scripts/verify-iso.sh contra a ISO final.
+#   5. Gera SHA256SUMS.
 
 set -eu
 
@@ -35,11 +39,19 @@ need() {
         fail "comando nao encontrado: $1 (verifique os pacotes em docs/BUILD.md)"
 }
 
-for cmd in lb xorriso mdir mmd mcopy mformat mkfs.vfat grub-mkstandalone dd stat tee; do
+for cmd in lb xorriso mdir mmd mcopy mkfs.vfat grub-mkstandalone dd stat tee find grep sed; do
     need "$cmd"
 done
 
-echo "[1/4] Compilando carregador GRUB UEFI IA32 (grub-mkstandalone, plataforma i386-efi)..."
+if [ "$(id -u)" -eq 0 ]; then
+    LB="lb"
+else
+    LB="sudo lb"
+fi
+
+. "$REPO_ROOT/scripts/build-helpers/ia32-inject.sh"
+
+echo "[1/5] Compilando carregador GRUB UEFI IA32 (grub-mkstandalone, plataforma i386-efi)..."
 mkdir -p "$IA32_DIR"
 EARLY_CFG=$(mktemp)
 cat > "$EARLY_CFG" <<'__EARLY_GRUB_CFG__'
@@ -59,25 +71,56 @@ rm -f "$EARLY_CFG"
 echo "carregador IA32:"
 sha256sum "$IA32_EFI"
 
-echo "[2/4] Gerando configuracao do live-build (auto/config)..."
+echo "[2/5] Gerando configuracao do live-build (auto/config)..."
 PATH="$REPO_ROOT/scripts/build-helpers:$PATH"
 export PATH
 MOTIONOS_IA32_EFI="$IA32_EFI"
 export MOTIONOS_IA32_EFI
 
-lb config
+if ! lb config > build.log 2>&1; then
+    tail -n 50 build.log >&2
+    fail "lb config falhou; consulte build.log"
+fi
 
-echo "[3/4] Construindo ISO (lb build)..."
-if [ "$(id -u)" -eq 0 ]; then
-    lb build 2>&1 | tee build.log
+echo "[3/5] Construindo ISO (lb build)..."
+if ! $LB build >> build.log 2>&1; then
+    tail -n 50 build.log >&2
+    fail "lb build falhou; consulte build.log"
+fi
+tail -n 20 build.log
+
+echo "[4/5] Garantindo BOOTIA32.EFI na particao EFI da ISO..."
+NEED_PATCH=0
+for img in $(find binary -type f -name '*.img' 2>/dev/null); do
+    motionos_ia32_is_fat "$img" || continue
+    motionos_ia32_has_bootia32 "$img" || NEED_PATCH=1
+done
+
+if [ "$NEED_PATCH" -eq 1 ]; then
+    echo "live-build nao injetou o carregador IA32 via wrapper (comportamento do"
+    echo "live-build >= 20250505, que roda o xorriso dentro do chroot)."
+    echo "Aplicando correcao pos-build e recriando a ISO..."
+    for img in $(find binary -type f -name '*.img' 2>/dev/null); do
+        motionos_ia32_is_fat "$img" || continue
+        motionos_ia32_has_bootia32 "$img" && continue
+        motionos_ia32_inject_into "$img" "$IA32_EFI"
+    done
+    mkdir -p binary/EFI/BOOT
+    cp "$IA32_EFI" binary/EFI/BOOT/BOOTIA32.EFI
+    rm -f .build/binary_iso "$REPO_ROOT"/*.iso
+    echo "Recriando ISO com a imagem EFI corrigida (lb binary_iso)..."
+    if ! $LB binary_iso >> build.log 2>&1; then
+        tail -n 50 build.log >&2
+        fail "lb binary_iso falhou; consulte build.log"
+    fi
 else
-    sudo lb build 2>&1 | tee build.log
+    echo "Carregador IA32 ja presente na imagem EFI (injetado durante o build)."
 fi
 
 ISO=$(ls -t "$REPO_ROOT"/*.iso 2>/dev/null | head -n 1 || true)
 [ -n "$ISO" ] || fail "nenhuma ISO gerada; consulte build.log"
 
-echo "[4/4] Verificando a ISO final..."
+echo "[5/5] Verificando a ISO final..."
 sh "$REPO_ROOT/scripts/verify-iso.sh" "$ISO"
 
 sha256sum "$ISO" | tee SHA256SUMS

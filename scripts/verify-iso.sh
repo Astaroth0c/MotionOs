@@ -49,6 +49,19 @@ ls_iso() {
     xorriso -indev "$ISO" -find "$1" 2>/dev/null || true
 }
 
+dump_efi_diagnostics() {
+    echo "--- diagnostico da particao EFI (tabela de particoes) ---" >&2
+    sfdisk -d "$ISO" 2>&1 || true
+    echo "--- diagnostico do conteudo FAT ---" >&2
+    mdir -i "$efi" :: 2>&1 || true
+    mdir -i "$efi" ::/EFI 2>&1 || true
+    mdir -i "$efi" ::/EFI/BOOT 2>&1 || true
+    mdir -/ -i "$efi" :: 2>&1 || true
+    echo "--- primeiros bytes da imagem EFI ---" >&2
+    dd if="$efi" bs=16 count=2 status=none | od -c 2>/dev/null || true
+    echo "--- fim do diagnostico ---" >&2
+}
+
 echo "== Verificacao da ISO: $ISO =="
 echo "tamanho: $(du -h "$ISO" | cut -f1)"
 
@@ -56,25 +69,34 @@ extract_efi_partition ||
     fail "particao EFI nao localizada (nem via tabela de particoes, nem via /efi.img no ISO9660)"
 ok "particao EFI extraida ($(du -h "$efi" | cut -f1))"
 
-efi_content=$(mdir -i "$efi" ::/EFI/BOOT 2>/dev/null || true)
+if ! [ -s "$efi" ]; then
+    dump_efi_diagnostics
+    fail "particao EFI extraida esta vazia"
+fi
 
-printf '%s\n' "$efi_content" | grep -q 'BOOTX64\.EFI' &&
-    ok "BOOTX64.EFI presente na particao EFI (caminho UEFI x64 preservado)" ||
+efi_content=$(mdir -/ -i "$efi" :: 2>/dev/null || mdir -i "$efi" ::/EFI/BOOT 2>/dev/null || true)
+
+printf '%s\n' "$efi_content" | grep -qi 'BOOTX64\.EFI' &&
+    ok "BOOTX64.EFI presente na particao EFI (caminho UEFI x64 preservado)" || {
+    dump_efi_diagnostics
     fail "BOOTX64.EFI ausente na particao EFI"
+}
 
-printf '%s\n' "$efi_content" | grep -q 'BOOTIA32\.EFI' &&
-    ok "BOOTIA32.EFI presente na particao EFI (fallback UEFI IA32)" ||
+printf '%s\n' "$efi_content" | grep -qi 'BOOTIA32\.EFI' &&
+    ok "BOOTIA32.EFI presente na particao EFI (fallback UEFI IA32)" || {
+    dump_efi_diagnostics
     fail "BOOTIA32.EFI ausente na particao EFI"
+}
 
-ls_iso /live/vmlinuz | grep -q 'vmlinuz' &&
+ls_iso /live/vmlinuz | grep -qi 'vmlinuz' &&
     ok "kernel Live presente (/live/vmlinuz)" ||
     fail "/live/vmlinuz ausente no ISO9660"
 
-ls_iso /boot/grub/grub.cfg | grep -q 'grub.cfg' &&
+ls_iso /boot/grub/grub.cfg | grep -qi 'grub.cfg' &&
     ok "grub.cfg presente (/boot/grub/grub.cfg)" ||
     fail "/boot/grub/grub.cfg ausente no ISO9660"
 
-if ls_iso /EFI/BOOT/BOOTIA32.EFI | grep -q 'BOOTIA32'; then
+if ls_iso /EFI/BOOT/BOOTIA32.EFI | grep -qi 'BOOTIA32'; then
     ok "BOOTIA32.EFI tambem visivel no ISO9660"
 else
     echo "aviso: BOOTIA32.EFI ausente do diretorio ISO9660 (a verificacao obrigatoria e a particao EFI)"
