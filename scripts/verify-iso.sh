@@ -74,15 +74,20 @@ if ! [ -s "$efi" ]; then
     fail "particao EFI extraida esta vazia"
 fi
 
-efi_content=$(mdir -/ -i "$efi" :: 2>/dev/null || mdir -i "$efi" ::/EFI/BOOT 2>/dev/null || true)
+efi_has() {
+    # FAT e case-insensitive: testar pelo caminho exato cobre qualquer
+    # variacao de caixa, e o formato de listagem do mdir (nomes 8.3 em duas
+    # colunas, sem ponto) nao pode ser usado com grep.
+    mdir -i "$efi" "::$1" >/dev/null 2>&1
+}
 
-printf '%s\n' "$efi_content" | grep -qi 'BOOTX64\.EFI' &&
+efi_has /EFI/BOOT/BOOTX64.EFI &&
     ok "BOOTX64.EFI presente na particao EFI (caminho UEFI x64 preservado)" || {
     dump_efi_diagnostics
     fail "BOOTX64.EFI ausente na particao EFI"
 }
 
-printf '%s\n' "$efi_content" | grep -qi 'BOOTIA32\.EFI' &&
+efi_has /EFI/BOOT/BOOTIA32.EFI &&
     ok "BOOTIA32.EFI presente na particao EFI (fallback UEFI IA32)" || {
     dump_efi_diagnostics
     fail "BOOTIA32.EFI ausente na particao EFI"

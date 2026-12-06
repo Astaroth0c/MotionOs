@@ -91,8 +91,10 @@ tail -n 20 build.log
 
 echo "[4/5] Garantindo BOOTIA32.EFI na particao EFI da ISO..."
 NEED_PATCH=0
+FOUND_FAT=0
 for img in $(find binary -type f -name '*.img' 2>/dev/null); do
     motionos_ia32_is_fat "$img" || continue
+    FOUND_FAT=1
     motionos_ia32_has_bootia32 "$img" || NEED_PATCH=1
 done
 
@@ -114,7 +116,12 @@ if [ "$NEED_PATCH" -eq 1 ]; then
         fail "lb binary_iso falhou; consulte build.log"
     fi
 else
-    echo "Carregador IA32 ja presente na imagem EFI (injetado durante o build)."
+    if [ "$FOUND_FAT" -eq 0 ]; then
+        echo "aviso: nenhuma imagem EFI FAT encontrada em binary/;"
+        echo "a verificacao final [5/5] validara a ISO."
+    else
+        echo "Carregador IA32 ja presente na imagem EFI (injetado durante o build)."
+    fi
 fi
 
 ISO=$(ls -t "$REPO_ROOT"/*.iso 2>/dev/null | head -n 1 || true)
