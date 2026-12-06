@@ -37,6 +37,15 @@ pciutils
 usbutils
 lshw
 
+# Firmware do primeiro hardware-alvo (Positivo, Intel Atom x5-Z8350)
+# Ajustar apos inventario real do equipamento (docs/HARDWARE_TARGET_POSITIVO_X5_Z8350.md)
+intel-microcode
+firmware-linux-nonfree
+firmware-misc-nonfree
+firmware-realtek
+firmware-intel-sound
+firmware-sof-signed
+
 # Fontes e aparência inicial
 fonts-dejavu
 papirus-icon-theme

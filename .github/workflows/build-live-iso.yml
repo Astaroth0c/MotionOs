@@ -1,0 +1,45 @@
+name: build-live-iso
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-iso:
+    name: Build ISO Live de teste (Debian Trixie)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build da ISO em container Debian Trixie privilegiado
+        run: |
+          docker run --rm --privileged \
+            -e DEBIAN_FRONTEND=noninteractive \
+            -v "$GITHUB_WORKSPACE":/repo -w /repo \
+            debian:trixie \
+            bash -leu -o pipefail -c '
+              apt-get update -qq
+              apt-get install -y --no-install-recommends \
+                git ca-certificates live-build xorriso mtools dosfstools \
+                util-linux grub-common grub-pc-bin grub-efi-amd64-bin \
+                grub-efi-amd64-signed shim-signed grub-efi-ia32-bin \
+                syslinux-common isolinux
+              ./scripts/build-live.sh
+            '
+
+      - name: Re-verificação da ISO gerada
+        run: ./scripts/verify-iso.sh $(ls -t *.iso | head -n 1)
+
+      - name: Upload do artefato de teste (ISO + SHA256SUMS + logs)
+        uses: actions/upload-artifact@v4
+        with:
+          name: motionos-live-test
+          path: |
+            *.iso
+            SHA256SUMS
+            build.log
+          retention-days: 14
+          if-no-files-found: error

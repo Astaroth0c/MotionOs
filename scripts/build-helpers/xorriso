@@ -1,0 +1,109 @@
+#!/bin/sh
+# Intercepta a chamada do xorriso feita pelo live-build para injetar o
+# carregador UEFI IA32 (BOOTIA32.EFI) na imagem EFI FAT antes de a ISO
+# hibrida ser gerada.
+#
+# Motivo: em midia gravada em modo raw/DD, o firmware UEFI IA32 (comum em
+# Cherry Trail, como o Positivo x5-Z8350) le a particao EFI da imagem, nao
+# o diretorio ISO9660; copiar BOOTIA32.EFI apenas para o ISO9660 nao basta.
+# Ver docs/ISO_BUILD_PLAN.md e docs/HARDWARE_TARGET_POSITIVO_X5_Z8350.md.
+#
+# Ativacao: so age quando MOTIONOS_IA32_EFI aponta para o carregador e o
+# argumento da chamada e um arquivo .img com sistema FAT ainda sem BOOTIA32.
+# Fora disso e passthrough puro (exec xorriso) e nao afeta outros usos.
+#
+# Log: cada acao imprime linhas com prefixo [motionos-ia32] para auditoria.
+
+set -eu
+
+REAL_XORRISO=${MOTIONOS_REAL_XORRISO:-/usr/bin/xorriso}
+IA32_LOADER=${MOTIONOS_IA32_EFI:-}
+
+log() {
+    printf '[motionos-ia32] %s\n' "$*"
+}
+
+is_fat_image() {
+    mdir -i "$1" :: >/dev/null 2>&1
+}
+
+has_bootia32() {
+    mdir -i "$1" ::/EFI/BOOT 2>/dev/null | grep -qi 'BOOTIA32\.EFI'
+}
+
+volume_label() {
+    mdir -i "$1" :: 2>/dev/null | sed -n 's/^ Volume in drive :: is *\(.*[^ ]\).*/\1/p' | head -n 1
+}
+
+recreate_image_bigger() {
+    img="$1"
+    work=$(mktemp -d)
+    oldtree="$work/tree"
+    newimg="$work/efi.img"
+    mkdir -p "$oldtree"
+    mcopy -i "$img" -s -n :: "$oldtree" || { rm -rf "$work"; return 1; }
+    oldsize=$(stat -c %s "$img")
+    newsize=$(( (oldsize / 1048576 + 12) * 1048576 ))
+    dd if=/dev/zero of="$newimg" bs=1048576 count=$(( newsize / 1048576 )) status=none
+    label=$(volume_label "$img")
+    if [ -n "$label" ] && [ "$label" != "NO NAME" ]; then
+        mkfs.vfat -F 16 -n "$label" "$newimg" >/dev/null 2>&1 ||
+            mkfs.vfat -F 32 -n "$label" "$newimg" >/dev/null 2>&1 ||
+            { rm -rf "$work"; return 1; }
+    else
+        mkfs.vfat -F 16 "$newimg" >/dev/null 2>&1 ||
+            mkfs.vfat -F 32 "$newimg" >/dev/null 2>&1 ||
+            { rm -rf "$work"; return 1; }
+    fi
+    (cd "$oldtree" && mcopy -i "$newimg" -s -n ./* ::) || { rm -rf "$work"; return 1; }
+    mmd -i "$newimg" ::/EFI 2>/dev/null || true
+    mmd -i "$newimg" ::/EFI/BOOT 2>/dev/null || true
+    mcopy -i "$newimg" -n "$IA32_LOADER" ::/EFI/BOOT/BOOTIA32.EFI || { rm -rf "$work"; return 1; }
+    mv "$newimg" "$img"
+    rm -rf "$work"
+    return 0
+}
+
+inject_ia32() {
+    img="$1"
+    log "imagem EFI detectada: $img"
+    parent=$(dirname -- "$img")
+    if [ -d "$parent" ]; then
+        mkdir -p "$parent/EFI/BOOT" 2>/dev/null || true
+        cp -- "$IA32_LOADER" "$parent/EFI/BOOT/BOOTIA32.EFI" 2>/dev/null || true
+    fi
+    mmd -i "$img" ::/EFI 2>/dev/null || true
+    mmd -i "$img" ::/EFI/BOOT 2>/dev/null || true
+    if mcopy -i "$img" -n "$IA32_LOADER" ::/EFI/BOOT/BOOTIA32.EFI 2>/dev/null; then
+        log "BOOTIA32.EFI injetado em $img"
+        return 0
+    fi
+    log "sem espaco na imagem EFI; recriando com folga adicional"
+    recreate_image_bigger "$img" || {
+        echo '[motionos-ia32] ERRO: nao foi possivel injetar BOOTIA32.EFI na imagem EFI' >&2
+        return 1
+    }
+    log "BOOTIA32.EFI injetado em $img (imagem recriada com tamanho maior)"
+}
+
+[ -x "$REAL_XORRISO" ] || {
+    echo "[motionos-ia32] ERRO: xorriso real nao encontrado em $REAL_XORRISO" >&2
+    exit 1
+}
+
+injected=0
+for arg in "$@"; do
+    [ "$injected" -eq 0 ] || break
+    case "$arg" in
+        *.img) ;;
+        *) continue ;;
+    esac
+    [ -f "$arg" ] || continue
+    is_fat_image "$arg" || continue
+    has_bootia32 "$arg" && continue
+    [ -n "$IA32_LOADER" ] && [ -f "$IA32_LOADER" ] || continue
+    inject_ia32 "$arg"
+    injected=1
+done
+
+exec "$REAL_XORRISO" "$@"

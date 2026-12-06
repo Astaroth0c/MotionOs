@@ -1,0 +1,87 @@
+#!/bin/sh
+# Verifica a ISO final do Motion OS contra os criterios da issue do
+# coordenador: particao EFI com BOOTX64.EFI (x64 preservado) e BOOTIA32.EFI
+# (fallback Cherry Trail), kernel Live e grub.cfg no ISO9660.
+#
+# Uso: ./scripts/verify-iso.sh caminho/para/imagem.iso
+
+set -eu
+
+[ $# -ge 1 ] || {
+    echo "uso: $0 caminho/para/imagem.iso" >&2
+    exit 1
+}
+ISO=$1
+
+fail() {
+    echo "FALHOU: $*" >&2
+    exit 1
+}
+ok() {
+    echo "ok: $*"
+}
+
+[ -f "$ISO" ] || fail "ISO nao encontrada: $ISO"
+command -v xorriso >/dev/null 2>&1 || fail "xorriso nao disponivel"
+command -v mdir >/dev/null 2>&1 || fail "mtools (mdir) nao disponivel"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT INT TERM
+efi="$work/efi.img"
+
+extract_efi_partition() {
+    if command -v sfdisk >/dev/null 2>&1; then
+        line=$(sfdisk -d "$ISO" 2>/dev/null |
+            grep -Ei 'type=(ef|c12a7328)' | head -n 1 || true)
+        if [ -n "$line" ]; then
+            start=$(printf '%s\n' "$line" | sed -n 's/.*start= *\([0-9][0-9]*\).*/\1/p')
+            size=$(printf '%s\n' "$line" | sed -n 's/.*size= *\([0-9][0-9]*\).*/\1/p')
+            if [ -n "$start" ] && [ -n "$size" ]; then
+                dd if="$ISO" of="$efi" bs=512 skip="$start" count="$size" status=none
+                return 0
+            fi
+        fi
+    fi
+    xorriso -osirrox on -indev "$ISO" -extract /efi.img "$efi" >/dev/null 2>&1
+}
+
+ls_iso() {
+    xorriso -indev "$ISO" -find "$1" 2>/dev/null || true
+}
+
+echo "== Verificacao da ISO: $ISO =="
+echo "tamanho: $(du -h "$ISO" | cut -f1)"
+
+extract_efi_partition ||
+    fail "particao EFI nao localizada (nem via tabela de particoes, nem via /efi.img no ISO9660)"
+ok "particao EFI extraida ($(du -h "$efi" | cut -f1))"
+
+efi_content=$(mdir -i "$efi" ::/EFI/BOOT 2>/dev/null || true)
+
+printf '%s\n' "$efi_content" | grep -q 'BOOTX64\.EFI' &&
+    ok "BOOTX64.EFI presente na particao EFI (caminho UEFI x64 preservado)" ||
+    fail "BOOTX64.EFI ausente na particao EFI"
+
+printf '%s\n' "$efi_content" | grep -q 'BOOTIA32\.EFI' &&
+    ok "BOOTIA32.EFI presente na particao EFI (fallback UEFI IA32)" ||
+    fail "BOOTIA32.EFI ausente na particao EFI"
+
+ls_iso /live/vmlinuz | grep -q 'vmlinuz' &&
+    ok "kernel Live presente (/live/vmlinuz)" ||
+    fail "/live/vmlinuz ausente no ISO9660"
+
+ls_iso /boot/grub/grub.cfg | grep -q 'grub.cfg' &&
+    ok "grub.cfg presente (/boot/grub/grub.cfg)" ||
+    fail "/boot/grub/grub.cfg ausente no ISO9660"
+
+if ls_iso /EFI/BOOT/BOOTIA32.EFI | grep -q 'BOOTIA32'; then
+    ok "BOOTIA32.EFI tambem visivel no ISO9660"
+else
+    echo "aviso: BOOTIA32.EFI ausente do diretorio ISO9660 (a verificacao obrigatoria e a particao EFI)"
+fi
+
+if [ -f "$(dirname -- "$ISO")/SHA256SUMS" ] || [ -f "$PWD/SHA256SUMS" ]; then
+    ok "SHA256SUMS presente"
+fi
+
+echo "TODAS AS VERIFICACOES OBRIGATORIAS PASSARAM: $ISO"
