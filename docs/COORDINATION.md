@@ -21,7 +21,7 @@ Nenhum agente deve alterar diretamente `main`, fazer merge por conta própria, m
 |---|---|---|
 | GPT-6 — coordenação/arquitetura | Revisar PRs, validar contratos, priorizar correções, manter documentação e decidir integração | Alegar testes que não executou ou aprovar por descrição apenas |
 | Mistral — implementação principal | Prototipar interface e implementar tarefas técnicas delimitadas em branches próprias | Fazer merge, reescrever decisões arquiteturais sem discussão ou editar tarefa de outro agente |
-| Chatz — revisão independente/QA | Auditar protótipo e pipeline de build, executar verificações reproduzíveis, apontar falhas com evidência; depois pode assumir testes automatizados/documentação de QA | Modificar os mesmos arquivos do Mistral durante revisão ou aprovar o próprio trabalho |
+| Chatz / Z.ai — revisão independente/QA | Executar auditorias delimitadas, testes reproduzíveis e relatórios com evidências em tarefas próprias; seguir o contrato da seção 10 de `AGENTS.md` | Modificar arquivos auditados sem autorização, editar branch de outro agente, fazer merge ou alegar testes não executados |
 | Agent4 — teste físico | Baixar artefato aprovado pela CI, conferir SHA256, gravar USB e testar boot Live no Positivo | Instalar no disco, particionar, mexer em chaves Secure Boot ou testar ISO sem hash/CI aprovado |
 | Responsável humano | Decisões de produto, disponibilizar equipamento e executar/autorizar operações físicas | Compartilhar tokens ou senhas nos issues/commits |
 
@@ -69,3 +69,10 @@ Nenhum agente deve alterar diretamente `main`, fazer merge por conta própria, m
 4. CI produz ISO, SHA256SUMS e log.
 5. Teste físico documentado no Positivo.
 6. Limitações e compatibilidade observadas registradas sem generalizações.
+
+
+## Delegação operacional ao Z.ai / ChatZ
+
+A especificação reutilizável de tarefas para o agente Z.ai/ChatZ está em `AGENTS.md`, seção 10. A primeira tarefa concreta é a [Issue #6 — auditoria técnica independente do PR #2](https://github.com/Astaroth0c/MotionOs/issues/6). Ela é somente leitura: o agente não deve alterar o PR #2, `main`, arquitetura ou lista de pacotes. O relatório deve trazer evidências reais e seguir a seção 9 de `AGENTS.md`.
+
+A criação da issue formaliza a tarefa no repositório; não significa que o agente externo já a recebeu, iniciou ou concluiu. O responsável deve abrir a issue no ambiente Z.ai/ChatZ e encaminhá-la ao agente.
