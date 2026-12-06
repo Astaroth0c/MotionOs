@@ -41,8 +41,14 @@ jobs:
               ./scripts/build-live.sh
             '
 
-      - name: Re-verificação da ISO gerada
-        run: ./scripts/verify-iso.sh $(ls -t *.iso | head -n 1)
+      - name: Re-verificação independente da ISO gerada (container novo)
+        run: >-
+          docker run --rm -v "$GITHUB_WORKSPACE":/repo -w /repo
+          debian:trixie bash -eu -c '
+            apt-get update -qq
+            apt-get install -y --no-install-recommends xorriso mtools fdisk
+            ./scripts/verify-iso.sh "$(ls -t *.iso | head -n 1)"
+          '
 
       - name: Upload do artefato de teste (ISO + SHA256SUMS + logs)
         uses: actions/upload-artifact@v4
