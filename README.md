@@ -27,6 +27,14 @@ Transformar uma instalação Debian em um sistema operacional coeso e instaláve
 
 - `docs/ARCHITECTURE.md` — decisões técnicas e arquitetura inicial.
 - `docs/ROADMAP.md` — etapas e critérios de conclusão.
+- `docs/BUILD.md` — procedimento de build da imagem Live (amd64 + UEFI IA32).
+- `docs/TEST_POSITIVO_X5_Z8350.md` — protocolo de teste físico do hardware-alvo.
+- `docs/HARDWARE_TARGET_POSITIVO_X5_Z8350.md` — perfil do primeiro hardware-alvo.
+- `docs/ISO_BUILD_PLAN.md` — plano de construção da ISO.
+- `auto/` — configuração do live-build (`config`, `build`, `clean`).
+- `scripts/build-live.sh` — automação do build com injeção IA32.
+- `scripts/verify-iso.sh` — verificação da ISO final (partição EFI, x64 + IA32).
+- `.github/workflows/build-live-iso.yml` — CI que gera artefato de teste com SHA256SUMS.
 - `config/package-lists/motionos.list.chroot` — seleção inicial de pacotes.
 - `.gitignore` — exclusão de ISOs, artefatos de build e arquivos locais.
 
