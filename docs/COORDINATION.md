@@ -76,3 +76,27 @@ Nenhum agente deve alterar diretamente `main`, fazer merge por conta própria, m
 A especificação reutilizável de tarefas para o agente Z.ai/ChatZ está em `AGENTS.md`, seção 10. A primeira tarefa concreta é a [Issue #6 — auditoria técnica independente do PR #2](https://github.com/Astaroth0c/MotionOs/issues/6). Ela é somente leitura: o agente não deve alterar o PR #2, `main`, arquitetura ou lista de pacotes. O relatório deve trazer evidências reais e seguir a seção 9 de `AGENTS.md`.
 
 A criação da issue formaliza a tarefa no repositório; não significa que o agente externo já a recebeu, iniciou ou concluiu. O responsável deve abrir a issue no ambiente Z.ai/ChatZ e encaminhá-la ao agente.
+
+
+## Protocolo sequencial de produção e validação
+
+Mistral e Z.ai/ChatZ podem estar ativos no mesmo ciclo, mas não devem executar implementação e auditoria final sobre o mesmo conjunto de arquivos simultaneamente. A sequência oficial é:
+
+1. **Mistral — implementação:** concluir o escopo do PR #2 na própria branch e publicar commit(s). Enquanto estiver implementando, ChatZ pode apenas acompanhar o estado e preparar ambiente; não deve emitir parecer final sobre arquivos ainda em mudança.
+2. **Mistral — congelamento da entrega:** comentar no PR #2 que a implementação está pronta para auditoria, informar o SHA do commit exato e listar testes executados e pendentes. A partir desse SHA, a auditoria do ChatZ tem uma referência imutável.
+3. **ChatZ — auditoria independente:** auditar exatamente o SHA informado, sem editar a branch do Mistral. Publicar achados com evidências e classificação.
+4. **GPT-6 — triagem:** comparar o relatório com o código e decidir quais achados são válidos, quais são falsos positivos e quais exigem correção. Registrar decisão no PR.
+5. **Mistral — correções:** se houver achados aceitos, receber uma lista fechada e corrigir em novos commits na própria branch ou em branch de correção aprovada. Informar novo SHA.
+6. **ChatZ — reteste:** verificar somente os achados corrigidos e regressões relacionadas no novo SHA. Não recomeçar uma auditoria ampla sem necessidade.
+7. **GPT-6 — revisão de integração:** conferir código, relatório, reteste e CI. Só então recomendar merge.
+8. **CI — build completo:** executar build real da ISO e publicar ISO, SHA256SUMS e log. Build simulado ou análise estática não substitui esta etapa.
+9. **Agent4 — teste físico:** somente após liberação do GPT-6 e hash/artefato da CI, testar boot Live no Positivo. Não instalar no disco.
+10. **Fechamento:** atualizar status e documentação com o que foi efetivamente comprovado.
+
+### Regra de sincronização
+
+- Cada relatório de auditoria deve indicar o SHA exato examinado.
+- Se Mistral publicar novo commit durante a auditoria, ChatZ deve informar o SHA que efetivamente revisou; se o escopo mudou, repetir a verificação dos arquivos afetados.
+- Nenhum agente deve presumir que a entrega do outro está concluída por mensagem informal. O marco de passagem é comentário explícito no PR/issue com SHA e status.
+- Mistral não deve iniciar correções enquanto GPT-6 não classificar os achados; ChatZ não deve alterar código para corrigir o que está auditando.
+- O estado da tarefa deve ser marcado como **EM IMPLEMENTAÇÃO → PRONTO PARA AUDITORIA → EM AUDITORIA → CORREÇÕES → RETESTE → REVISÃO GPT-6 → CI → TESTE FÍSICO → CONCLUÍDO**.
