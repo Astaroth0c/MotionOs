@@ -4,6 +4,17 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - "scripts/**"
+      - "auto/**"
+      - "config/**"
+      - ".github/workflows/build-live-iso.yml"
+  pull_request:
+    paths:
+      - "scripts/**"
+      - "auto/**"
+      - "config/**"
+      - ".github/workflows/build-live-iso.yml"
 
 jobs:
   build-iso:
