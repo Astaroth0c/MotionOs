@@ -118,3 +118,45 @@ Ao terminar, entregue um relatório curto contendo:
 8. Próxima recomendação.
 
 Não comece uma segunda tarefa até o coordenador revisar e integrar a primeira.
+
+
+## 10. Contrato de tarefas para o agente Z.ai (ChatZ)
+
+Quando uma tarefa for delegada ao agente Z.ai/ChatZ, o coordenador deve fornecer uma especificação fechada com os campos abaixo. O agente deve tratar o texto da issue como contrato de execução.
+
+### Modelo obrigatório de tarefa
+
+```text
+Tarefa: [ID] — [título]
+Agente executante: agente Z.ai (ChatZ)
+
+Capacidades esperadas: execução real em sandbox Linux, Python/Node/Bash,
+testes estáticos e funcionais, geração de patches e documentos.
+
+Escopo:
+- Arquivos permitidos: [lista explícita]
+- Arquivos proibidos: [lista explícita]
+- Não alterar main; usar exclusivamente branch zai/<slug-da-tarefa>.
+- Não editar arquivos fora do escopo sem autorização escrita do coordenador.
+
+Critérios de aceite (verificáveis):
+1. [verificação concreta]
+2. [verificação concreta]
+3. Anexar comandos, saídas e evidências dos testes realmente executados.
+
+Relatório:
+Usar integralmente a seção 9 deste AGENTS.md: objetivo, arquivos,
+decisões, como testar, testes realmente executados, limitações,
+branch/PR e próxima recomendação.
+```
+
+### Regras específicas do Z.ai/ChatZ
+
+- Criar branch com o padrão exato `zai/<slug-da-tarefa>`; nunca trabalhar em `main` ou na branch de outro agente.
+- Antes de editar, confirmar que os arquivos permitidos não estão sendo modificados simultaneamente por outro agente.
+- Em tarefas de auditoria, começar em modo somente leitura. Correções só podem ser feitas se estiverem explicitamente autorizadas no escopo.
+- Não considerar testes simulados, stubs, análise estática ou inspeção de código como substitutos de build completo ou teste em hardware. Identificar cada tipo separadamente.
+- Não declarar sucesso sem anexar evidência reproduzível. Se uma ferramenta, dependência ou ambiente impedir um teste, registrar como não executado e explicar o bloqueio.
+- Abrir PR para a branch própria quando houver alterações. Se a tarefa for somente auditoria, publicar o relatório na issue designada ou em arquivo de relatório no escopo autorizado; não criar alterações de código desnecessárias.
+- Não fazer merge, não aprovar o próprio PR e não iniciar outra tarefa até revisão do coordenador GPT-6.
+- Em caso de conflito de escopo, risco de perda de dados ou necessidade de alterar arquitetura, interromper e pedir decisão ao coordenador.
