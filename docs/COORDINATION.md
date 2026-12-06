@@ -100,3 +100,23 @@ Mistral e Z.ai/ChatZ podem estar ativos no mesmo ciclo, mas não devem executar 
 - Nenhum agente deve presumir que a entrega do outro está concluída por mensagem informal. O marco de passagem é comentário explícito no PR/issue com SHA e status.
 - Mistral não deve iniciar correções enquanto GPT-6 não classificar os achados; ChatZ não deve alterar código para corrigir o que está auditando.
 - O estado da tarefa deve ser marcado como **EM IMPLEMENTAÇÃO → PRONTO PARA AUDITORIA → EM AUDITORIA → CORREÇÕES → RETESTE → REVISÃO GPT-6 → CI → TESTE FÍSICO → CONCLUÍDO**.
+
+
+## Estado operacional verificado — 2026-12-06 (atualização)
+
+### Evidências de produção
+- PR #2 permanece aberto e em draft; branch `vibe/livebuild-config-ee535e`.
+- HEAD observado do PR #2: `ef2fd8f541cc8aa11072531df57bd104be38bc8e`.
+- GitHub Actions run `47656751833` para esse SHA terminou `success`.
+- As etapas de build, reverificação em container separado e upload do artefato terminaram com sucesso.
+- Artefato `motionos-live-test` publicado, aproximadamente 1,64 GB, com digest `sha256:7cfa6b774f51e18906302d2c29c1376c692646d7ca2add55f104c3f15ae08476`, expira em 2026-12-20.
+- Isso comprova build automatizado e verificações declaradas pelo workflow; não comprova boot físico UEFI IA32 no Positivo nem boot UEFI x64 em VM.
+- Branch do protótipo `vibe/prototype-ee535e` existe, mas não foi localizado PR próprio para ela na consulta de 2026-12-06.
+- Issues #4 e #6 ainda não possuem comentários/relatórios do ChatZ nas consultas realizadas. Não inferir que a auditoria começou ou terminou.
+
+### Próximos portões
+1. Mistral deve publicar no PR #2 a declaração `PRONTO PARA AUDITORIA`, confirmar o SHA completo e informar se o código está congelado. CI verde, isoladamente, não substitui essa declaração.
+2. ChatZ inicia auditoria ISO da Issue #6 somente após esse marco e registra o SHA exato auditado.
+3. Em paralelo, Mistral deve abrir PR separado para `vibe/prototype-ee535e`; ChatZ só inicia QA visual da Issue #4 depois do PR e do SHA congelado.
+4. GPT-6 triageia relatórios; Mistral corrige somente itens aceitos; ChatZ retesta os commits corrigidos.
+5. GPT-6 revisa e libera o merge; depois Agent4 recebe artefato e hash para teste físico.
