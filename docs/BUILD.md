@@ -106,8 +106,12 @@ habilitadas em `auto/config`.
 - [x] `lb build` completo em CI (Debian 13, container privilegiado) — ISO
       híbrida gerada (run 47649957487); verificação da partição EFI falhou e
       motiva o mecanismo 2 acima.
-- [ ] CI com injeção IA32 verificada dentro da partição EFI — **pendente**
-      (aguardando run com o mecanismo 2).
+- [x] CI com injeção IA32 verificada dentro da partição EFI — run
+      [47655249932](https://github.com/Astaroth0c/MotionOs/actions/runs/47655249932):
+      `BOOTX64.EFI` e `BOOTIA32.EFI` confirmados na partição EFI por duas
+      verificações independentes (container de build + container novo),
+      artefato `motionos-live-test` publicado (SHA256 da ISO:
+      `a39856c89184fd7cf4c3b5606dde450ea097d334f404e86cd5a0c74565b5f88f`).
 - [ ] Boot UEFI x64 em VM — **pendente**.
 - [ ] Boot UEFI IA32 no hardware-alvo — **pendente** (protocolo em `docs/TEST_POSITIVO_X5_Z8350.md`).
 
