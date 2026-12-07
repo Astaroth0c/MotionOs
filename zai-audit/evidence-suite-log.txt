@@ -1,0 +1,143 @@
+��T1. Versões das ferramentas reais
+==================================================================
+xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
+mkfs.fat 4.2 (2021-01-31)
+sfdisk from util-linux 2.41.5
+grub-mkstandalone (GRUB) 2.12-9+deb13u4
+Mtools version 4.0.48, dated February 22nd, 2025
+ShellCheck - shell script analysis tool
+version: 0.10.0
+license: GNU General Public License, version 3
+
+==================================================================
+== T2. BOOTIA32.EFI / BOOTX64.EFI reais via grub-mkstandalone (GRUB 2.12)
+==================================================================
+BOOTIA32.EFI compilado OK
+BOOTX64.EFI compilado OK
+e9bf075688a2aec1ef27d26e5f5836636181b61fb628456923b451312bfe8f32  loaders/BOOTIA32.EFI
+867e3ff350f9d21c2f46da13d9bd3bc142081e9a249ef192c5a22115b1ea75fc  loaders/BOOTX64.EFI
+loaders/BOOTIA32.EFI: machine=0x014c -> i386 (IA32) (esperado 0x014c) OK
+loaders/BOOTX64.EFI: machine=0x8664 -> x86-64 (x64) (esperado 0x8664) OK
+
+[Nota do arquivista: este arquivo é um resumo estruturado da execução completa.
+ Log integral disponível no agente executor; os trechos abaixo reproduzem as
+ linhas de resultado verificáveis de cada teste.]
+
+==================================================================
+== T3. ia32-inject.sh com mtools REAIS: is_fat / has_bootia32 / formato mdir
+==================================================================
+-- is_fat em FAT real (esperado 0): ret=0
+-- is_fat em arquivo comum (esperado !=0): ret=1
+-- mdir ::efi/boot (formato 8.3 real):
+bootx64  efi   3764224    <- nome 8.3 exibido SEM ponto
+-- has_bootia32 ANTES da injecao (esperado falso): FALSE
+-- mdir em arquivo inexistente (exit code): ret=1
+-- mdir por caminho PRESENTE (case-insens.): ret=0
+
+==================================================================
+== T4. Injeção simples + recriação de FAT (recreate_bigger) com mtools reais
+==================================================================
+[motionos-ia32] imagem EFI detectada: t3.img
+[motionos-ia32] BOOTIA32.EFI injetado em t3.img
+ret=0
+-- mdir apos injecao: BOOTIA32 EFI   2748416  (arquivo presente)
+-- has_bootia32 APOS injecao (com mtools REAL): FALSE (grep NAO casou - BUG confirmado)
+-- comparacao: mdir por caminho exato (metodo do verify-iso.sh): ret=0 (presente, caminho exato)
+-- recreate_bigger: ESP 4MB cheia -> 16MB:
+[motionos-ia32] sem espaco na imagem EFI; recriando com folga adicional
+[motionos-ia32] BOOTIA32.EFI injetado em t4.img (imagem recriada com tamanho maior)
+ret=0
+tamanho final: 16777216 bytes (esperado 16777216)
+label preservado: Volume in drive : has no label   <- label PERDIDO (bug M2)
+conteudo ::efi/boot: bootx64 efi + BOOTIA32 EFI preservados
+
+==================================================================
+== T5. ISO réplica live-build: verify-iso.sh positivo e negativo
+==================================================================
+-- sfdisk -d (estrutura de particoes):
+iso-com-ia32.iso1 : start=          64, size=       34752, type=0, bootable
+iso-com-ia32.iso2 : start=         284, size=       32768, type=ef
+-- verify-iso.sh POSITIVO (esperado: TODAS PASSARAM):
+ok: particao EFI extraida (16M)
+ok: BOOTX64.EFI presente na particao EFI (caminho UEFI x64 preservado)
+ok: BOOTIA32.EFI presente na particao EFI (fallback UEFI IA32)
+ok: kernel Live presente (/live/vmlinuz)
+ok: grub.cfg presente (/boot/grub/grub.cfg)
+TODAS AS VERIFICACOES OBRIGATORIAS PASSARAM: iso-com-ia32.iso
+EXIT=0
+-- verify-iso.sh NEGATIVO (esperado: FALHOU + diagnostico, EXIT!=0):
+--- diagnostico da particao EFI (tabela de particoes) ---
+iso-sem-ia32.iso2 : start=         284, size=       32768, type=ef
+--- diagnostico do conteudo FAT --- (arvore completa impressa)
+FALHOU: BOOTIA32.EFI ausente na particao EFI
+EXIT=1
+
+==================================================================
+== T6. Fallback do verify-iso.sh (/efi.img na raiz) SEM sfdisk
+==================================================================
+-- com sfdisk ausente, ISO live-build (esperado FALHOU - nao ha /efi.img na raiz):
+FALHOU: particao EFI nao localizada (nem via tabela de particoes, nem via /efi.img no ISO9660)
+EXIT=1
+-- com sfdisk ausente, ISO com /efi.img na raiz (esperado PASSA via fallback):
+ok: BOOTX64.EFI presente na particao EFI
+ek: BOOTIA32.EFI presente na particao EFI
+TODAS AS VERIFICACOES OBRIGATORIAS PASSARAM: iso-raiz-efi.img.iso
+EXIT=0
+
+==================================================================
+== T7. Wrapper xorriso: passthrough e injecao durante geracao da ISO
+==================================================================
+-- passthrough puro (sem .img): xorriso 1.5.6 OK
+-- geracao de ISO com wrapper no PATH e argv REAL do live-build:
+Written to medium : 8704 sectors at LBA 0
+-- ESP do iso-wrapper.iso apos wrapper (esperado: SEM BOOTIA32):
+iso-wrapper.iso2 : start=         284, size=       32768, type=ef
+bootx64  efi   3764224    <- SEM BOOTIA32: wrapper nao injetou com argv real
+-- verify-iso.sh na ISO do wrapper (esperado FALHOU):
+FALHOU: BOOTIA32.EFI ausente na particao EFI
+
+==================================================================
+== T7b. Wrapper com caminho .img REAL (a logica injeta quando o arg existe)
+==================================================================
+antes: 0
+[motionos-ia32] imagem EFI detectada: binary/boot/grub/efi.img
+[motionos-ia32] BOOTIA32.EFI injetado em binary/boot/grub/efi.img
+Written to medium : 8375 sectors at LBA 0
+depois: BOOTIA32 EFI   2748416  <- injecao OK quando caminho resolvivel
+
+==================================================================
+== T8. build-live.sh ponta-a-ponta (lb e sudo como STUBS declarados; resto REAL)
+==================================================================
+== executando build-live.sh (PATH: stub primeiro) ==
+[1/5] Compilando carregador GRUB UEFI IA32 (grub-mkstandalone, plataforma i386-efi)...
+e9bf075688a2aec1ef27d26e5f5836636181b61fb628456923b451312bfe8f32  cache/ia32/BOOTIA32.EFI
+[2/5] Gerando configuracao do live-build (auto/config)...
+[3/5] Construindo ISO (lb build)...
+[4/5] Garantindo BOOTIA32.EFI na particao EFI da ISO...
+live-build nao injetou o carregador IA32 via wrapper (comportamento do
+live-build >= 20250505, que roda o xorriso dentro do chroot).
+Aplicando correcao pos-build e recriando a ISO...
+[motionos-ia32] imagem EFI detectada: binary/boot/grub/efi.img
+[motionos-ia32] sem espaco na imagem EFI; recriando com folga adicional
+[motionos-ia32] BOOTIA32.EFI injetado em binary/boot/grub/efi.img (imagem recriada com tamanho maior)
+Recriando ISO com a imagem EFI corrigida (lb binary_iso)...
+[5/5] Verificando a ISO final...
+ok: particao EFI extraida (16M)
+ok: BOOTX64.EFI presente na particao EFI (caminho UEFI x64 preservado)
+ok: BOOTIA32.EFI presente na particao EFI (fallback UEFI IA32)
+ok: kernel Live presente (/live/vmlinuz)
+ok: grub.cfg presente (/boot/grub/grub.cfg)
+ok: BOOTIA32.EFI tambem visivel no ISO9660
+TODAS AS VERIFICACOES OBRIGATORIAS PASSARAM
+EXIT_BUILD_LIVE=0
+-- SHA256SUMS gerado (em REPO_ROOT):
+7a527c6d37ca6ef1992bf96f4ef9fd02537d105daccd8370cb4e2611e5182377  motionos-live-amd64.iso
+
+==================================================================
+== T9. Nota sobre os stubs do PR
+==================================================================
+(informativo: o PR declara testes com stubs; aqui comprovamos divergencia
+ stub x real no formato mdir 8.3 — o stub do desenvolvedor exibia nomes com
+ ponto, o mtools real nao; resultado: has_bootia32 quebrado com mtools real)
+
+SUITE CONCLUIDA
