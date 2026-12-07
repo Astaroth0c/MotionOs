@@ -9,15 +9,16 @@
 #   (bootloaders padrao do live-build)
 # "lb build" exige root; o script usa sudo quando nao roda como root.
 #
+# Estrategia de injecao IA32 (unica, conforme triagem GPT-6 do achado A2,
+# issue #6): injecao pos-build na ESP FAT da arvore binary/, seguida de
+# "lb binary_iso". Nao ha wrapper de xorriso.
+#
 # Etapas:
 #   1. Compila BOOTIA32.EFI com grub-mkstandalone (grub-efi-ia32-bin),
 #      apontando para o grub.cfg da propria ISO.
-#   2. Roda lb config + lb build com scripts/build-helpers/xorriso no PATH,
-#      que injeta BOOTIA32.EFI na imagem EFI FAT quando o xorriso roda no
-#      host (live-build antigo).
-#   3. Fallback obrigatorio para live-build >= 20250505 (xorriso roda dentro
-#      do chroot, fora do alcance do wrapper): injeta BOOTIA32.EFI na imagem
-#      EFI FAT da arvore binary/ e recria a ISO com lb binary_iso.
+#   2. lb config + lb build.
+#   3. Localiza a ESP FAT em binary/, injeta BOOTIA32.EFI nela e recria a
+#      ISO com lb binary_iso. Aborta com erro se nenhuma ESP for encontrada.
 #   4. Executa scripts/verify-iso.sh contra a ISO final.
 #   5. Gera SHA256SUMS.
 
@@ -72,11 +73,6 @@ echo "carregador IA32:"
 sha256sum "$IA32_EFI"
 
 echo "[2/5] Gerando configuracao do live-build (auto/config)..."
-PATH="$REPO_ROOT/scripts/build-helpers:$PATH"
-export PATH
-MOTIONOS_IA32_EFI="$IA32_EFI"
-export MOTIONOS_IA32_EFI
-
 if ! lb config > build.log 2>&1; then
     tail -n 50 build.log >&2
     fail "lb config falhou; consulte build.log"
@@ -104,10 +100,15 @@ case "$scan" in
     *fat*) FOUND_FAT=1 ;;
 esac
 
+if [ "$FOUND_FAT" -eq 0 ]; then
+    echo "Erro: nenhuma imagem EFI FAT (ESP) encontrada em binary/ -" >&2
+    echo "o live-build nao produziu a particao EFI esperada; abortando." >&2
+    echo "Consulte build.log." >&2
+    exit 1
+fi
+
 if [ "$NEED_PATCH" -eq 1 ]; then
-    echo "live-build nao injetou o carregador IA32 via wrapper (comportamento do"
-    echo "live-build >= 20250505, que roda o xorriso dentro do chroot)."
-    echo "Aplicando correcao pos-build e recriando a ISO..."
+    echo "ESP sem BOOTIA32.EFI; aplicando injecao pos-build e recriando a ISO..."
     find binary -type f -name '*.img' 2>/dev/null | while IFS= read -r img; do
         motionos_ia32_is_fat "$img" || continue
         motionos_ia32_has_bootia32 "$img" && continue
@@ -125,12 +126,7 @@ if [ "$NEED_PATCH" -eq 1 ]; then
         fail "lb binary_iso falhou; consulte build.log"
     fi
 else
-    if [ "$FOUND_FAT" -eq 0 ]; then
-        echo "aviso: nenhuma imagem EFI FAT encontrada em binary/;"
-        echo "a verificacao final [5/5] validara a ISO."
-    else
-        echo "Carregador IA32 ja presente na imagem EFI (injetado durante o build)."
-    fi
+    echo "Carregador IA32 ja presente na ESP (injetado em execucao anterior)."
 fi
 
 ISO="$REPO_ROOT/live-image-amd64.hybrid.iso"
