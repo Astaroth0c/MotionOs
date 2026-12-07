@@ -6,7 +6,7 @@ BASE="https://raw.githubusercontent.com/Astaroth0c/MotionOs/$SHA"
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 DEST="$HERE/audit-files"
 mkdir -p "$DEST"
-fetch() {  # <caminho-no-repo> <nome-local>
+fetch() {
     echo "baixando $1 -> $2"
     curl -fsSL "$BASE/$1" -o "$DEST/$2"
 }
@@ -18,7 +18,6 @@ fetch auto/config auto-config
 fetch auto/build auto-build
 fetch auto/clean auto-clean
 fetch .github/workflows/build-live-iso.yml build-live-iso.yml
-
 echo "OK: arquivos em $DEST"
 echo
 echo "=== Validacao de sintaxe (criterio 1 da Issue #6) ==="
