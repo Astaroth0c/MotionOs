@@ -90,26 +90,35 @@ fi
 tail -n 20 build.log
 
 echo "[4/5] Garantindo BOOTIA32.EFI na particao EFI da ISO..."
+scan=$(find binary -type f -name '*.img' 2>/dev/null | while IFS= read -r img; do
+    motionos_ia32_is_fat "$img" || continue
+    echo fat
+    motionos_ia32_has_bootia32 "$img" || echo patch
+done)
 NEED_PATCH=0
 FOUND_FAT=0
-for img in $(find binary -type f -name '*.img' 2>/dev/null); do
-    motionos_ia32_is_fat "$img" || continue
-    FOUND_FAT=1
-    motionos_ia32_has_bootia32 "$img" || NEED_PATCH=1
-done
+case "$scan" in
+    *patch*) NEED_PATCH=1 ;;
+esac
+case "$scan" in
+    *fat*) FOUND_FAT=1 ;;
+esac
 
 if [ "$NEED_PATCH" -eq 1 ]; then
     echo "live-build nao injetou o carregador IA32 via wrapper (comportamento do"
     echo "live-build >= 20250505, que roda o xorriso dentro do chroot)."
     echo "Aplicando correcao pos-build e recriando a ISO..."
-    for img in $(find binary -type f -name '*.img' 2>/dev/null); do
+    find binary -type f -name '*.img' 2>/dev/null | while IFS= read -r img; do
         motionos_ia32_is_fat "$img" || continue
         motionos_ia32_has_bootia32 "$img" && continue
-        motionos_ia32_inject_into "$img" "$IA32_EFI"
-    done
+        motionos_ia32_inject_into "$img" "$IA32_EFI" || {
+            echo "Erro: injecao falhou em $img" >&2
+            exit 1
+        }
+    done || fail "falha ao injetar BOOTIA32.EFI; consulte o log acima"
     mkdir -p binary/EFI/BOOT
     cp "$IA32_EFI" binary/EFI/BOOT/BOOTIA32.EFI
-    rm -f .build/binary_iso "$REPO_ROOT"/*.iso
+    rm -f .build/binary_iso live-image-*.iso
     echo "Recriando ISO com a imagem EFI corrigida (lb binary_iso)..."
     if ! $LB binary_iso >> build.log 2>&1; then
         tail -n 50 build.log >&2
@@ -124,8 +133,9 @@ else
     fi
 fi
 
-ISO=$(ls -t "$REPO_ROOT"/*.iso 2>/dev/null | head -n 1 || true)
-[ -n "$ISO" ] || fail "nenhuma ISO gerada; consulte build.log"
+ISO="$REPO_ROOT/live-image-amd64.hybrid.iso"
+[ -f "$ISO" ] ||
+    fail "nenhuma ISO gerada (esperado live-image-amd64.hybrid.iso); consulte build.log"
 
 echo "[5/5] Verificando a ISO final..."
 sh "$REPO_ROOT/scripts/verify-iso.sh" "$ISO"

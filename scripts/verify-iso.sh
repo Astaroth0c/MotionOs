@@ -42,7 +42,10 @@ extract_efi_partition() {
             fi
         fi
     fi
-    xorriso -osirrox on -indev "$ISO" -extract /efi.img "$efi" >/dev/null 2>&1
+    # O live-build embute a ESP como /boot/grub/efi.img (binary_grub-efi);
+    # versoes/variantes podem expor /efi.img na raiz (achado M1, issue #6).
+    xorriso -osirrox on -indev "$ISO" -extract /boot/grub/efi.img "$efi" >/dev/null 2>&1 ||
+        xorriso -osirrox on -indev "$ISO" -extract /efi.img "$efi" >/dev/null 2>&1
 }
 
 ls_iso() {

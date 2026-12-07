@@ -16,6 +16,13 @@ on:
       - "config/**"
       - ".github/workflows/build-live-iso.yml"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-live-iso
+  cancel-in-progress: false
+
 jobs:
   build-iso:
     name: Build ISO Live de teste (Debian Trixie)

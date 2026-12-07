@@ -13,11 +13,17 @@ motionos_ia32_is_fat() {
 }
 
 motionos_ia32_has_bootia32() {
-    mdir -i "$1" ::/EFI/BOOT 2>/dev/null | grep -qi 'BOOTIA32\.EFI'
+    # Verificacao por caminho: o FAT e case-insensitive e o mdir lista nomes
+    # 8.3 em duas colunas sem ponto ('BOOTX64 EFI'), entao grep por nome nunca
+    # casa (achado A1 da auditoria ChatZ, issue #6).
+    mdir -i "$1" ::/EFI/BOOT/BOOTIA32.EFI >/dev/null 2>&1
 }
 
 motionos_ia32_volume_label() {
-    mdir -i "$1" :: 2>/dev/null | sed -n 's/^ Volume in drive :: is *\(.*[^ ]\).*/\1/p' | head -n 1
+    # mtools real imprime ' Volume in drive : is LABEL' (drive de um caractere;
+    # achado M2 da auditoria ChatZ, issue #6 - o regex antigo esperava '::').
+    mdir -i "$1" :: 2>/dev/null |
+        sed -n 's/^ Volume in drive [^ ]* is *\(.*[^ ]\).*/\1/p' | head -n 1
 }
 
 motionos_ia32_recreate_bigger() {
